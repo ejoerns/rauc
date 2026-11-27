@@ -1055,6 +1055,7 @@ static gboolean decrypt_bundle_payload(RaucBundle *bundle, GError **error)
 	g_autofree guint8 *key = NULL;
 	g_autofree gchar* decpath = NULL;
 	g_autoptr(GFile) decgfile = NULL;
+	g_autoptr(GFileInputStream) decstream = NULL;
 
 	g_return_val_if_fail(bundle, FALSE);
 	g_return_val_if_fail(bundle->manifest, FALSE);
@@ -1084,14 +1085,23 @@ static gboolean decrypt_bundle_payload(RaucBundle *bundle, GError **error)
 
 	g_message("decrypted image saved as %s", decpath);
 
+	decgfile = g_file_new_for_path(decpath);
+	decstream = g_file_read(decgfile, NULL, &ierror);
+	if (!decstream) {
+		g_propagate_prefixed_error(error, ierror, "Failed to open decrypted payload: ");
+		res = FALSE;
+		goto out;
+	}
+
 	/* let bundle->stream point to decrypted bundle */
 	g_object_unref(bundle->stream);
-	decgfile = g_file_new_for_path(decpath);
-	bundle->stream = G_INPUT_STREAM(g_file_read(decgfile, NULL, error));
+	bundle->stream = G_INPUT_STREAM(g_steal_pointer(&decstream));
 
+	res = TRUE;
 out:
-	/* Remove temporary bundle creation directory.
-	 * RAUC will still have access to the decrypted bundle via the opened GFile */
+	/* Remove temporary decryption directory including the decrypted
+	 * payload (also on error). RAUC will still have access to the
+	 * decrypted bundle via the opened stream. */
 	if (tmpdir) {
 		g_autoptr(GError) tmperror = NULL;
 		if (!rm_tree(tmpdir, &tmperror)) {
