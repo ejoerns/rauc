@@ -1066,7 +1066,7 @@ static gboolean decrypt_bundle_payload(RaucBundle *bundle, GError **error)
 		res = FALSE;
 		goto out;
 	}
-	decpath = g_strconcat(tmpdir, "decrypted.raucb", NULL);
+	decpath = g_build_filename(tmpdir, "decrypted.raucb", NULL);
 
 	/* check we have a crypt key set in manifest */
 	g_assert(bundle->manifest->bundle_crypt_key != NULL);
