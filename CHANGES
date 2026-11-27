@@ -1,6 +1,17 @@
 Release 1.16 (development)
 --------------------------
 
+.. rubric:: Security
+
+* Fix ``rauc extract`` and ``rauc convert`` leaving the decrypted payload of
+  'crypt' bundles in ``$TMPDIR`` (e.g. ``/tmp/rauc-XXXXXXdecrypted.raucb``),
+  usually readable by all local users (since 1.7).
+  Installation and ``rauc mount`` (using dm-crypt) are not affected.
+  The fix does not remove files left behind by earlier versions, so remove
+  leftover ``rauc-*decrypted.raucb`` files manually on affected systems.
+  Thanks to SecBuddyF (with Hy4-preview) of Tencent KeenSecurityLab for
+  reporting this issue.
+
 .. rubric:: Enhancements
 
 * Add support for polling based on the existing HTTP(S) streaming (see

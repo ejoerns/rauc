@@ -801,6 +801,11 @@ manifest, which then contains the key needed to decrypt the (SquashFS) payload.
    Also note that the certificates used for encryption don't need to be part of
    the signing PKI.
 
+.. note::
+   ``rauc extract`` and ``rauc convert`` decrypt the payload into a private
+   temporary file in ``$TMPDIR``, which is removed directly after opening it.
+   The output of ``rauc extract`` is unencrypted.
+
 To inspect an encrypted bundle on your build host, you need to provide the
 encryption key via the ``--key`` argument:
 
