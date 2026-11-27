@@ -60,10 +60,15 @@ def test_extract_crypt(tmp_path):
     # copy to tmp path for safe ownership check
     shutil.copyfile("good-crypt-bundle-encrypted.raucb", tmp_path / "test.raucb")
 
+    # use a private TMPDIR to check that no decrypted payload is left behind
+    tmpdir = tmp_path / "tmpdir"
+    tmpdir.mkdir()
+
     out, err, exitcode = run(
         "rauc --keyring openssl-ca/dev-ca.pem"
         " --key openssl-enc/keys/rsa-4096/private-key-000.pem"
-        f" extract {tmp_path}/test.raucb {tmp_path}/bundle-extract "
+        f" extract {tmp_path}/test.raucb {tmp_path}/bundle-extract ",
+        extra_env={"TMPDIR": str(tmpdir)},
     )
 
     assert exitcode == 0
@@ -73,3 +78,6 @@ def test_extract_crypt(tmp_path):
     assert (tmp_path / "bundle-extract/hook.sh").exists()
     assert (tmp_path / "bundle-extract/manifest.raucm").exists()
     assert (tmp_path / "bundle-extract/rootfs.img").exists()
+
+    # the decrypted bundle must not remain in the temporary directory
+    assert list(tmpdir.iterdir()) == []
