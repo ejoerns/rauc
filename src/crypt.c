@@ -1,7 +1,9 @@
 #include <errno.h>
+#include <fcntl.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <openssl/evp.h>
+#include <unistd.h>
 
 #include "crypt.h"
 #include "utils.h"
@@ -137,7 +139,22 @@ static gboolean r_crypt_encrypt_or_decrypt(const gchar *inpath, const gchar *out
 		goto out;
 	}
 
-	outfile = g_fopen(outpath, "w");
+	if (encrypt) {
+		outfile = g_fopen(outpath, "w");
+	} else {
+		/* The decrypted output is confidential plaintext: Never reuse an
+		 * existing file or follow a symlink and make sure it is only
+		 * accessible by the current user, independent of the umask. */
+		int outfd = g_open(outpath, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, 0600);
+		if (outfd >= 0) {
+			outfile = fdopen(outfd, "w");
+			if (!outfile) {
+				int err = errno;
+				(void)close(outfd);
+				errno = err;
+			}
+		}
+	}
 	if (!outfile) {
 		int err = errno;
 		g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(err),

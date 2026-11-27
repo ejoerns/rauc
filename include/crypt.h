@@ -28,8 +28,12 @@ gboolean r_crypt_encrypt(const gchar *in, const gchar *out, const guint8 *key, G
  *
  * Manually decrypts image to be used with dm-crypt in aes-cbc-plain64 mode.
  *
+ * The output file is created exclusively (it must not exist yet, symlinks are
+ * not followed) with mode 0600, so that the plaintext is only accessible by
+ * the current user.
+ *
  * @param in input (source) filename
- * @param out output (decrypted) filename
+ * @param out output (decrypted) filename, must not exist
  * @param key AES key to use for encryption
  * @param maxsize limits decryption of input file to maxsize bytes.
  *        0 means no limitation.

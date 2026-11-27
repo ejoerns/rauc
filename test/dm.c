@@ -359,6 +359,44 @@ static void crypt_decrypt_test(DMFixture *fixture,
 	g_close(fd, NULL);
 }
 
+/* Tests that r_crypt_decrypt() creates its (plaintext) output with
+ * restrictive permissions, independent of the umask, and refuses to reuse an
+ * existing file or to follow a symlink.
+ */
+static void crypt_decrypt_output_test(DMFixture *fixture,
+		gconstpointer user_data)
+{
+	g_autoptr(GError) error = NULL;
+
+	g_autofree guint8 *key = r_hex_decode("761305cf2de9a8ff1708eac74676c606630425b22bb8212e5e2314e3e61e8ab5", 32);
+	g_autofree gchar *decrypted = g_build_filename(fixture->tmpdir, "decrypted", NULL);
+
+	mode_t old_umask = umask(0);
+	gboolean ret = r_crypt_decrypt("test/dummy.encrypted", decrypted, key, 0, &error);
+	umask(old_umask);
+	g_assert_no_error(error);
+	g_assert_true(ret);
+
+	GStatBuf st = {0};
+	g_assert_cmpint(g_stat(decrypted, &st), ==, 0);
+	g_assert_cmpint(st.st_mode & 0777, ==, 0600);
+
+	/* existing output file must not be reused */
+	ret = r_crypt_decrypt("test/dummy.encrypted", decrypted, key, 0, &error);
+	g_assert_error(error, G_FILE_ERROR, G_FILE_ERROR_EXIST);
+	g_assert_false(ret);
+	g_clear_error(&error);
+
+	/* symlinks must not be followed */
+	g_autofree gchar *target = g_build_filename(fixture->tmpdir, "target", NULL);
+	g_autofree gchar *linkpath = g_build_filename(fixture->tmpdir, "symlink", NULL);
+	g_assert_cmpint(symlink(target, linkpath), ==, 0);
+	ret = r_crypt_decrypt("test/dummy.encrypted", linkpath, key, 0, &error);
+	g_assert_nonnull(error);
+	g_assert_false(ret);
+	g_assert_false(g_file_test(target, G_FILE_TEST_EXISTS));
+}
+
 static void verity_hash_create(DMFixture *fixture,
 		gconstpointer user_data)
 {
@@ -570,6 +608,8 @@ int main(int argc, char *argv[])
 	valid_key = FALSE;
 	g_test_add("/dm/crypt_encrypt/invalid_key", DMFixture, &valid_key, dm_fixture_set_up, crypt_encrypt_test, dm_fixture_tear_down);
 	g_test_add_func("/dm/crypt_encrypt/write_error", crypt_encrypt_write_error_test);
+
+	g_test_add("/dm/crypt_decrypt/output", DMFixture, NULL, dm_fixture_set_up, crypt_decrypt_output_test, dm_fixture_tear_down);
 
 	g_test_add("/dm/crypt_create", DMFixture, NULL, dm_fixture_set_up, crypt_create, dm_fixture_tear_down);
 
