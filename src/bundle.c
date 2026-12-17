@@ -1083,7 +1083,7 @@ static gboolean decrypt_bundle_payload(RaucBundle *bundle, GError **error)
 		goto out;
 	}
 
-	g_message("decrypted image saved as %s", decpath);
+	g_debug("decrypted payload temporarily saved as %s", decpath);
 
 	decgfile = g_file_new_for_path(decpath);
 	decstream = g_file_read(decgfile, NULL, &ierror);
